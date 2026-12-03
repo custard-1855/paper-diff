@@ -1,0 +1,22 @@
+*.aux
+*.bbl
+*.blg
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*_diff.tex
+*.build.log
+__pycache__/
+.DS_Store
+*.synctex.gz
+*.toc
+.pytest_cache/
+.venv/
+*_diff.pdf
+*_diff-*.pdf
+*_side.pdf
+# 手元だけに置く (未発表の原稿, 手元の環境の情報)
+/examples/
+/extras/
+/CLAUDE.local.md
