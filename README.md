@@ -22,6 +22,15 @@ sh diff_tex.sh 前の版.tex 新しい版.tex
 
 前の版は git のコミットでも渡せる (`sh diff_tex.sh HEAD~1 main.tex`. タグやブランチでもよい).
 
+コミット同士を比べるときは, コミットを 2 つ並べる.
+
+```sh
+sh diff_tex.sh 前のコミット 後のコミット main.tex
+```
+
+`main.tex` と同じフォルダに `main_diff_<前>_<後>.pdf` ができる.
+後のコミットにあるそのフォルダのファイルで組むので, 手元の未コミットの編集は入らない. 追跡していないファイル (`.gitignore` の図など) は手元のものを使う.
+
 - **用意するもの**: LaTeX (TeX Live / MacTeX / TinyTeX) と `latexdiff`, `ulem`.
   TeX Live や MacTeX の全部入りなら入っている. TinyTeX なら最初に 1 回 `tlmgr install latexdiff ulem latexmk`.
 - **置き場所**: 新しい版は, いつも組んでいるフォルダに置いたまま渡す (クラスファイル, 図, `.bib` をそこから読む).

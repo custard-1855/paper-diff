@@ -7,6 +7,10 @@
 #   → 新しい版と同じフォルダに <新しい版>_diff.pdf ができる.
 #   前の版は git のコミット (タグ, ブランチでもよい) でも渡せる. 新しい版と同じ名前のファイルを, そのコミットから取り出して比べる:
 #     sh diff_tex.sh HEAD~1 新しい版.tex
+#   コミット同士も比べられる (手元の未コミットの編集は入らない):
+#     sh diff_tex.sh 前のコミット 後のコミット main.tex
+#   → main.tex と同じフォルダに main_diff_<前>_<後>.pdf ができる.
+#     後のコミットにあるそのフォルダのファイルで組む. 追跡していないファイル (.gitignore の図など) は手元のものを使う.
 #
 # 用意するもの (最初に 1 回):
 #   - LaTeX (TeX Live / MacTeX / TinyTeX のどれか). 新しい版がふつうに PDF にできる状態であること.
@@ -29,7 +33,40 @@
 #   - 図の中身は比べない.
 set -eu
 
-[ $# -eq 2 ] || { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,/^# 用意するもの/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//' >&2; exit 2; }
+if [ $# -eq 3 ]; then
+  # コミット同士: 両方を取り出してファイル 2 本にし, 自分を呼び直す.
+  [ -d "$(dirname "$3")" ] || { echo "フォルダが見つからない: $(dirname "$3")" >&2; exit 1; }
+  dir=$(cd "$(dirname "$3")" && pwd)
+  base=$(basename "$3")
+  top=$(git -C "$dir" rev-parse --show-toplevel)
+  p=$(git -C "$dir" rev-parse --show-prefix)
+  p=${p%/}
+  for c in "$1" "$2"; do
+    git -C "$dir" rev-parse --verify --quiet "$c^{commit}" >/dev/null || { echo "コミットではない: $c" >&2; exit 1; }
+    git -C "$dir" cat-file -e "$c:${p:+$p/}$base" 2>/dev/null || { echo "$c に ${p:+$p/}$base が無い." >&2; exit 1; }
+  done
+  a=$(git -C "$dir" rev-parse --short "$1^{commit}")
+  b=$(git -C "$dir" rev-parse --short "$2^{commit}")
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/diff_tex.XXXXXX")
+  # 組む場所は元のフォルダの隣に作る (../figs のような相対パスが同じ先を指すように).
+  work=$(mktemp -d "$(dirname "$dir")/.diff_tex.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/a" "$tmp/b"
+  git -C "$top" archive "$a" ${p:+"$p"} | tar -x -C "$tmp/a"
+  git -C "$top" archive "$b" ${p:+"$p"} | tar -x -C "$tmp/b"
+  cp -R "$dir/." "$work/"
+  rm -f "$work"/*.aux "$work"/*.fdb_latexmk "$work"/*.fls
+  cp -R "$tmp/b/${p:+$p/}." "$work/"
+  # 組めなかったときは, ログを読めるように $work を残す.
+  sh "$0" "$tmp/a/${p:+$p/}$base" "$work/$base" || { echo "組む場所を残した: $work" >&2; exit 1; }
+  out=$dir/${base%.tex}_diff_${a}_$b.pdf
+  mv "$work/${base%.tex}_diff.pdf" "$out"
+  rm -rf "$work"
+  echo "→ $out"
+  exit 0
+fi
+[ $# -eq 2 ] || usage
 old=$1
 new=$2
 [ -f "$new" ] || { echo "新しい版が見つからない: $new" >&2; exit 1; }
